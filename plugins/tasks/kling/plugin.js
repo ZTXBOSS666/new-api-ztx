@@ -7,7 +7,7 @@ export const meta = {
     en: "Kuaishou Kling video generation (text-to-video and image-to-video)",
     zh: "快手可灵视频生成（文生视频、图生视频）",
   },
-  version: "1.2.0",
+  version: "1.2.1",
   author: { name: "QuantumNous" },
   channelTypes: [50],
   models: ["kling-v2-5-turbo", "kling-v2-6", "kling-v3", "kling-4.0"],
@@ -85,7 +85,7 @@ const KLING4_ACTIONS = { "text-to-video": "text_to_video", "image-to-video": "im
 // kling-v3, then of Kling 4.0. The host protocols send the one nearest the
 // request's size; without a size Kling uses its default, 16:9.
 const KLING_ASPECT_RATIOS = ["16:9", "9:16", "1:1"];
-const KLING4_ASPECT_RATIOS = ["16:9", "9:16", "1:1", "21:9"];
+const KLING4_ASPECT_RATIOS = ["16:9", "9:16", "1:1", "21:9", "4:3", "3:4"];
 
 // Kling's numeric error codes for the statuses the gateway answers with
 // (kling.ai/document-api/api/get-started/error-codes).
@@ -404,21 +404,19 @@ function reportedSeconds(value) {
   return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, 3600) : 0;
 }
 
-// The units Kling deducted from resource packages. A task paid in cash, wholly
-// or in part, gets the units of the durations Kling reports instead.
+// The units Kling deducted. A cash deduction counts its list_price, not its
+// amount, which is the discounted price; the durations Kling reports run
+// slightly longer than the requested duration it bills.
 function kling4CompletedUnits(ctx, body) {
   const entry = kling4Entry(body, ctx && ctx.taskId);
   if (entry.status !== "succeeded") return null;
   const deductions = Array.isArray(entry.billing) ? entry.billing : [];
-  const inUnits = deductions.every(function (item) {
-    return item && item.charge_type === "unit";
-  });
-  if (deductions.length && inUnits) {
-    const units = deductions.reduce(function (sum, item) {
-      return sum + Number.parseFloat(item.amount);
-    }, 0);
-    return Number.isFinite(units) && units >= 0 ? { units: units } : null;
-  }
+  const deducted = deductions.reduce(function (sum, item) {
+    const type = item && item.charge_type;
+    const units = Number.parseFloat(type === "unit" ? item.amount : type === "cash" ? item.list_price : "");
+    return units >= 0 ? sum + units : Number.NaN;
+  }, 0);
+  if (deductions.length && Number.isFinite(deducted)) return { units: deducted };
   const videos = kling4Videos(entry);
   const output = reportedSeconds(videos.length ? videos[0].duration : "");
   if (!output) return null;

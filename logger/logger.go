@@ -73,6 +73,26 @@ func SetupLogger() {
 	}
 }
 
+// CloseLogFile releases the file opened by SetupLogger and resumes console logging.
+func CloseLogFile() error {
+	setupLogLock.Lock()
+	defer setupLogLock.Unlock()
+
+	currentLogPathMu.Lock()
+	file := currentLogFile
+	currentLogFile = nil
+	currentLogPath = ""
+	currentLogPathMu.Unlock()
+	if file == nil {
+		return nil
+	}
+
+	common.LogWriterMu.Lock()
+	defer common.LogWriterMu.Unlock()
+	gin.DefaultWriter, gin.DefaultErrorWriter = os.Stdout, os.Stderr
+	return file.Close()
+}
+
 func LogInfo(ctx context.Context, msg string) {
 	logHelper(ctx, loggerINFO, msg)
 }

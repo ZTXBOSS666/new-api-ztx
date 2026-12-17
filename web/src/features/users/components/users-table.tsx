@@ -78,7 +78,7 @@ export function UsersTable() {
     pagination,
     onPaginationChange,
     ensurePageInRange,
-} = useTableUrlState({
+  } = useTableUrlState({
     search: route.useSearch(),
     navigate: route.useNavigate(),
     pagination: { defaultPage: 1, defaultPageSize: isMobile ? 10 : 20 },
@@ -87,7 +87,7 @@ export function UsersTable() {
       { columnId: 'status', searchKey: 'status', type: 'array' },
       { columnId: 'role', searchKey: 'role', type: 'array' },
       { columnId: 'group', searchKey: 'group', type: 'array' },
-      { columnId: 'balance', searchKey: 'balance', type: 'array' },
+      { columnId: 'quota', searchKey: 'balance', type: 'array' },
     ],
   })
   const statusFilter =
@@ -98,12 +98,12 @@ export function UsersTable() {
     (columnFilters.find((filter) => filter.id === 'role')?.value as
       | string[]
       | undefined) ?? []
-const groupFilter =
+  const groupFilter =
     (columnFilters.find((filter) => filter.id === 'group')?.value as
       | string[]
       | undefined) ?? []
   const balanceFilter =
-    (columnFilters.find((filter) => filter.id === 'balance')?.value as
+    (columnFilters.find((filter) => filter.id === 'quota')?.value as
       | string[]
       | undefined) ?? []
 
@@ -142,7 +142,7 @@ const groupFilter =
       pagination.pageIndex + 1,
       pagination.pageSize,
       globalFilter,
-statusFilter,
+      statusFilter,
       roleFilter,
       groupFilter,
       balanceFilter,
@@ -170,7 +170,7 @@ statusFilter,
               status: statusFilter[0] ?? '',
               role: roleFilter[0] ?? '',
               group: groupFilter[0] ?? '',
-              balance: (balanceFilter[0] ?? '') as UserBalanceFilter | '',
+              balance: balanceFilter[0] as UserBalanceFilter | undefined,
             })
           : await getUsers(params)
 
@@ -251,7 +251,7 @@ statusFilter,
             options: getUserRoleOptions(t),
             singleSelect: true,
           },
-{
+          {
             columnId: 'group',
             title: t('User Group'),
             options: (groupsData?.data ?? []).map((group) => ({
@@ -261,7 +261,7 @@ statusFilter,
             singleSelect: true,
           },
           {
-            columnId: 'balance',
+            columnId: 'quota',
             title: t('Balance'),
             options: getUserBalanceOptions(t),
             singleSelect: true,

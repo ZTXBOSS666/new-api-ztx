@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { LogRefundAdminPanel } from '@/features/log-refund/LogRefundAdminPanel'
 import { LotteryAdminPanel } from '@/features/lottery/LotteryAdminPanel'
 
 import { SystemBehaviorSection } from '../general/system-behavior-section'
@@ -34,11 +33,6 @@ const OPERATIONS_SECTIONS = [
     id: 'lottery',
     titleKey: 'Daily lottery',
     build: () => <LotteryAdminPanel />,
-  },
-  {
-    id: 'log-refund',
-    titleKey: 'Abnormal log refund',
-    build: () => <LogRefundAdminPanel />,
   },
   {
     id: 'behavior',
@@ -121,6 +115,8 @@ const OPERATIONS_SECTIONS = [
             settings['log_setting.user_export_enabled'] ?? true,
           'log_setting.max_range_days':
             settings['log_setting.max_range_days'] ?? 365,
+          'system_task_setting.retention_days':
+            settings['system_task_setting.retention_days'] ?? 30,
         }}
       />
     ),

@@ -24,6 +24,8 @@
 
 项目面向合法授权的 AI API 网关、组织内部鉴权、多模型管理、用量统计、成本核算和私有化部署场景。使用者需要自行取得上游 API Key、模型服务和接口权限，并遵守上游服务条款及适用法律法规。
 
+**[v1.2.5-ztx 中文更新说明：新增、修复、移除及数据库升级注意事项](./docs/releases/v1.2.5-ztx.md)**
+
 ## 二改功能
 
 ### 每日抽奖
@@ -38,20 +40,19 @@
 - 每个用户每天最多报名一次；次日可以重新报名。
 - 如果合格参与人数少于每日中奖人数，则本轮不开奖，已经扣除的报名费用全部退还。
 
-### 异常日志返费
+### 无输出失败不扣费
 
-- 管理入口：系统设置 → 运营设置 → 「异常日志返费」，仅管理员可见、可用。
-- 开启后每天北京时间 00:00 自动结算「刚结束的那一天」；管理员也可在页面上手动点「一键返费」立即执行（可选日期，默认当天）。
-- 判定范围：确实产生了扣费（额度 > 0），且满足「补全 token 为 0 的空返回」或「流以错误结束且输入/输出 token 不完整」其中之一。流状态异常但输入、输出 token 均正常（内容已正常产出）的不予退还。
-- 按用户按天汇总退还，并在用户日志中写入一条「退款」记录，内容形如「今日异常返费 $3.30」；金额按站点「额度展示」设置渲染（美元 / 人民币 / 自定义货币 / 点数）。
-- 幂等：同一条消费日志只会退还一次，重复运行、重复点击、服务重启都不会多退。
-- 某日期只要已完整执行过返费（手动或自动），该日期的「一键返费」按钮会置灰为「已完成返费」，接口层同样拒绝重复执行。
-- 自动结算具备补账能力：服务停机跨过凌晨、或某天任务执行时数据尚未落库，重启或下个周期会自动把漏掉的日期逐天补回来（最多回溯 7 天，且不早于功能启用当天）。
-- 开关默认关闭，需要管理员手动开启。
+- 在渠道的快捷设置中按需开启「无输出失败不扣费」。开关默认关闭，旧版全局开关不会自动迁移。
+- 开启后，上游在未发送任何数据事件的情况下结束流式响应时，按失败处理，不收取该次失败的费用。若重试成功，成功的请求正常计费。上游仍可能收费，费用由站点承担。
+- 不再扫描历史日志、按日补账或提供手动批量退款。用户余额、通用日志、充值订单和抽奖记录不会因本次清理而修改。
+
+**从旧版 ZTX 升级前请备份主库和日志库，并确认备份能恢复。** 先关闭旧版自动返费，等旧任务结束，停止所有旧节点，再启动一个新版主节点执行迁移。确认成功后再启动其他新版节点，不要混跑新旧版本。
+
+主节点升级时会永久删除旧表 `log_refund_configs`、`log_refund_runs`、`log_refund_records`，并清除 `system_tasks` 中类型为 `log_refund` 的旧任务。存在未结束任务、有效任务锁或旧表字段不匹配时，清理会报错停止，请核实后再升级。MySQL 删表会隐式提交；发生中断时，排除问题后可以重启继续清理。需要回退旧版时请在恢复业务写入前恢复升级前的备份，不能只换回旧程序，否则旧版可能重复返费。
 
 ### 版本展示
 
-- 移除前端 GitHub 更新检测，不再自动请求上游 GitHub Release 接口。
+- 系统更新检测读取本仓库的 GitHub Releases，不使用上游项目的版本号。
 - 页头仅显示编译时注入的版本号。
 - 版本号来自根目录 `VERSION` 文件，并通过以下参数注入：
 
@@ -77,12 +78,12 @@
 本项目的 Docker 镜像由 GitHub Actions 构建并发布到你的 GitHub Container Registry：
 
 ```bash
-docker pull ghcr.io/ztxboss666/new-api-ztx:v1.2.0-ztx
+docker pull ghcr.io/ztxboss666/new-api-ztx:v1.2.5-ztx
 docker run --name new-api-ztx -d --restart unless-stopped \
   -p 3000:3000 \
   -e TZ=Asia/Shanghai \
   -v "$(pwd)/data:/data" \
-  ghcr.io/ztxboss666/new-api-ztx:v1.2.0-ztx
+  ghcr.io/ztxboss666/new-api-ztx:v1.2.5-ztx
 ```
 
 打开 <http://localhost:3000>，按照初始化向导创建管理员账号。SQLite 数据会保存在当前目录的 `data` 文件夹中。
@@ -107,20 +108,20 @@ docker compose logs -f new-api
 
 ### 本地编译运行
 
-后端编译需要 Go 1.25.1 或更高版本，前端构建需要 Node.js 与项目锁定的前端工具链。进入 `web` 后先生成 `web/dist`，再编译 Go 服务：
+后端编译需要 Go 1.26.10 或更高版本，前端使用 Node.js 24.10.0 和 Bun 1.4.4。进入 `web` 后先生成 `web/dist`，再编译 Go 服务：
 
 ```bash
 cd web
-npm install
-npm run build
+bun install --frozen-lockfile
+bun run build
 cd ..
 
 # Linux amd64
-go build -trimpath -ldflags "-s -w -X github.com/QuantumNous/new-api/common.Version=v1.2.0-ztx" -o build/new-api-ztx-linux-amd64 .
+go build -trimpath -ldflags "-s -w -X github.com/QuantumNous/new-api/common.Version=v1.2.5-ztx" -o build/new-api-ztx-linux-amd64 .
 
 # Windows amd64（PowerShell）
 $env:GOOS='windows'; $env:GOARCH='amd64'; $env:CGO_ENABLED='0'; $env:GOWORK='off'
-go build -trimpath -ldflags "-s -w -X github.com/QuantumNous/new-api/common.Version=v1.2.0-ztx" -o build/new-api-ztx-windows-amd64.exe .
+go build -trimpath -ldflags "-s -w -X github.com/QuantumNous/new-api/common.Version=v1.2.5-ztx" -o build/new-api-ztx-windows-amd64.exe .
 ```
 
 运行前设置 `PORT=3000`、`SQLITE_PATH=./data/one-api.db`，或通过启动参数配置端口和日志目录。
@@ -131,6 +132,7 @@ go build -trimpath -ldflags "-s -w -X github.com/QuantumNous/new-api/common.Vers
 
 - Linux amd64 与 arm64 可执行文件。
 - Windows amd64 可执行文件。
+- macOS 可执行文件。
 - GHCR 多架构 Docker 镜像。
 - 对应 SHA-256 校验文件。
 
@@ -157,7 +159,7 @@ GOPROXY=https://goproxy.cn,direct go build ./...
 npm run typecheck
 npm run lint
 npm run test
-npm run build
+bun run build
 ```
 
 前端格式化使用项目自带的 `oxfmt`，不要使用未配置项目风格的默认 Prettier。详细约定请阅读 [AGENTS.md](./AGENTS.md) 和 [web/AGENTS.md](./web/AGENTS.md)。

@@ -24,7 +24,7 @@ func OpenAIChatRequestToClaudeMessages(c context.Context, info convmeta.Meta, te
 		if kitutil.GetJsonType(tool.Function.Parameters) != "object" && tool.Type != "function" {
 			continue
 		}
-		inputSchema, _ := sharedclaude.FunctionParametersToInputSchema(tool.Function.Parameters)
+		inputSchema, _, _ := sharedclaude.FunctionParametersToInputSchema(tool.Function.Parameters)
 		claudeTools = append(claudeTools, &dto.Tool{
 			Name:        tool.Function.Name,
 			Description: tool.Function.Description,
@@ -86,7 +86,7 @@ func OpenAIChatRequestToClaudeMessages(c context.Context, info convmeta.Meta, te
 					// 客户自己的工具恰好撞名，放弃仿真避免行为冲突，退化为提示注入。
 					needsJSONInstruction = true
 				} else if schemaRaw, err := kitutil.Marshal(jsonSchema.Schema); err == nil {
-					if inputSchema, ok := sharedclaude.FunctionParametersToInputSchema(schemaRaw); ok {
+					if inputSchema, _, ok := sharedclaude.FunctionParametersToInputSchema(schemaRaw); ok {
 						tool := &dto.Tool{
 							Name:        sharedclaude.StructuredJSONResponseToolName,
 							Description: sharedclaude.StructuredJSONResponseToolDescription,

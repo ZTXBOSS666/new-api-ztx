@@ -66,8 +66,11 @@ func TestAccessAndPanicLogsFollowLogRotation(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	*common.LogDir = t.TempDir()
 	t.Cleanup(func() {
+		assert.NoError(t, logger.CloseLogFile())
 		gin.SetMode(previousMode)
+		common.LogWriterMu.Lock()
 		gin.DefaultWriter, gin.DefaultErrorWriter = previousWriter, previousErrorWriter
+		common.LogWriterMu.Unlock()
 		*common.LogDir = previousLogDir
 	})
 

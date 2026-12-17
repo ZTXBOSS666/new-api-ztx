@@ -145,6 +145,16 @@ it('searches only the selected user group and lists all users again after the fi
   expect(router.state.location.search).not.toHaveProperty('group')
 })
 
+it('restores the balance filter from the URL and filters by quota', async () => {
+  const { get } = await renderUsers('/users/?balance=%5B%22active%22%5D')
+  expect(get).toHaveBeenCalledWith(
+    '/api/user/search?keyword=&group=&balance=active&p=1&page_size=20'
+  )
+  expect(screen.getByRole('button', { name: /^Balance/ })).toHaveTextContent(
+    'Has balance'
+  )
+})
+
 it('restores the user group filter from the page URL on load', async () => {
   const { get } = await renderUsers('/users/?group=%5B%22premium%22%5D')
 

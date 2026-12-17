@@ -368,9 +368,6 @@ func migrateDB() error {
 		&LotteryRound{},
 		&LotteryEntry{},
 		&LotteryWinner{},
-		&LogRefundConfig{},
-		&LogRefundRecord{},
-		&LogRefundRun{},
 		&SubscriptionOrder{},
 		&UserSubscription{},
 		&SubscriptionPreConsumeRecord{},
@@ -388,9 +385,6 @@ func migrateDB() error {
 		return err
 	}
 	if err := InitializeLotteryConfig(); err != nil {
-		return err
-	}
-	if err := InitializeLogRefundConfig(); err != nil {
 		return err
 	}
 	if err := MigrateLotteryBalanceFields(); err != nil {
@@ -418,6 +412,9 @@ func migrateDB() error {
 		if err := DB.AutoMigrate(&SubscriptionPlan{}); err != nil {
 			return err
 		}
+	}
+	if err := cleanupLegacyRefunds(DB); err != nil {
+		return fmt.Errorf("retire legacy refund data: %w", err)
 	}
 	return nil
 }
